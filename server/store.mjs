@@ -37,3 +37,25 @@ export async function update(store,key,init,fn){
     catch(e){if(e.code!=='CONFLICT')throw e}
   }
 }
+
+/* DynamoDB-backed store: one item per key, value as JSON, conditional write on `version`. SDK v3 is bundled in the Lambda runtime. */
+export async function dynamoStore(table){
+  const {DynamoDBClient,GetItemCommand,PutItemCommand}=await import('@aws-sdk/client-dynamodb');
+  const db=new DynamoDBClient({});
+  return {
+    async get(key){
+      const {Item}=await db.send(new GetItemCommand({TableName:table,Key:{pk:{S:key}},ConsistentRead:true}));
+      return Item?{value:JSON.parse(Item.value.S),version:+Item.version.N}:null;
+    },
+    async put(key,value,expected){
+      try{
+        await db.send(new PutItemCommand({
+          TableName:table,Item:{pk:{S:key},version:{N:String(expected+1)},value:{S:JSON.stringify(value)}},
+          ConditionExpression:expected?'#v = :e':'attribute_not_exists(pk)',
+          ExpressionAttributeNames:expected?{'#v':'version'}:undefined,
+          ExpressionAttributeValues:expected?{':e':{N:String(expected)}}:undefined
+        }));
+      }catch(e){throw e.name==='ConditionalCheckFailedException'?conflict():e}
+    }
+  };
+}

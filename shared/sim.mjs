@@ -21,7 +21,7 @@ export const TRAITS={
   speed:{label:'Speed',max:5,cost:1,group:'movement',help:'Faster chase and escape, more energy burned.'}
 };
 export const BUDGET=18, STYLES=['swim','float','crawl'], SHAPES=['round','long','flat'];
-export const CAP=12, MAXAGE=540, STARVE=180, QMAX=3, MAX_NAME=16, MAX_DEAD=1000;
+export const CAP=12, MAXAGE=540, STARVE=180, QMAX=3, MAX_NAME=16, MAX_DEAD=300;
 export const BASE={size:2,eyes:0,vibration:0,electro:0,smell:0,spines:0,shell:0,slime:0,camo:0,teeth:0,claws:0,sting:0,shock:0,speed:2,style:'swim',shape:'round',hue:190};
 const MIN={size:1,speed:1};
 export class DesignError extends Error{}
@@ -100,7 +100,7 @@ function spawn(s,c,R){
 function die(s,c,cause){
   c.alive=false;c.cause=cause;s.live=s.live.filter(x=>x!==c);
   s.dead.push(c);
-  if(s.dead.length>MAX_DEAD){s.dead.sort((a,b)=>b.life-a.life);s.dead.length=MAX_DEAD} // shortcut: keep the longest-lived
+  if(s.dead.length>MAX_DEAD){s.dead.sort((a,b)=>b.life-a.life);s.dead.length=MAX_DEAD} // shortcut: keep the longest-lived; ~620B each keeps the game doc under the DynamoDB 400KB item limit, move to one item per creature to lift it
 }
 
 function scan(c,live){

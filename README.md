@@ -13,13 +13,15 @@ Creature-survival simulator. Players design creatures; a shared tank runs the fi
 
 - `shared/sim.mjs`  headless simulation + rules (also imported by the browser for the breakdown maths)
 - `server/game.mjs` lazy ticks: the sim catches up to wall-clock only when someone reads or writes
-- `server/store.mjs` versioned document store (memory/file). A DynamoDB store with a conditional write on `version` is the deploy swap
-- `server/auth.mjs` local stand-in for Cognito (bearer token -> stable `sub`, username after first login)
+- `server/store.mjs` versioned document store (memory/file). `dynamoStore` is the deployed implementation (conditional write on `version`)
+- `server/auth.mjs` local stand-in for Cognito (bearer token -> stable `sub`, username after first login); `server/cognito.mjs` is the real one
+- `server/lambda.mjs` Lambda Function URL entry; deployed by CI, see `infra/README.md`
 - `web/` client; polls `/api/state` every 2s and animates between snapshots using each creature's velocity
 - `mockup/` the original clickable, fully simulated prototype
 
-## Local-only shortcuts (replace when deploying)
+## Shortcuts
 
-- Auth is mocked: sessions never expire, sign-out only clears the browser token, no rate limiting.
+- Local auth is mocked: sessions never expire, sign-out only clears the browser token, no rate limiting.
+- Deployed auth: emails are not verified, ID tokens last 24h with no refresh, no rate limiting beyond Cognito's own.
 - Catch-up is capped at 15 min of tank time, so a long-idle tank restarts mid-cycle rather than simulating hours.
-- The dead list keeps the 1000 longest-lived creatures.
+- The dead list keeps the 300 longest-lived creatures (DynamoDB item size limit).

@@ -1,2 +1,5 @@
 .data/
 node_modules/
+.terraform/
+*.tfstate*
+.placeholder.zip
