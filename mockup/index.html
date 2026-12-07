@@ -1,0 +1,554 @@
+<title>Aquarium Arena</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky top bar; main = big tank + sidebar leaderboards; second view = creature designer. Tank is always blue; chrome follows theme. */
+:root{
+  --bg:#eef3f8; --panel:#ffffff; --ink:#14243a; --muted:#5d6f86; --line:#d6e0ec;
+  --accent:#e8337f; --accent-ink:#ffffff; --good:#1c9c6b; --bad:#d9433b; --chip:#e4edf7;
+  --font-display:'Fredoka','Trebuchet MS',sans-serif; --font-body:'DM Sans',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1624; --panel:#142236; --ink:#e6eef9; --muted:#93a6bf; --line:#243a57; --chip:#1d3150; --accent:#ff5c9d; --accent-ink:#1a0610; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1624; --panel:#142236; --ink:#e6eef9; --muted:#93a6bf; --line:#243a57; --chip:#1d3150; --accent:#ff5c9d; --accent-ink:#1a0610; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-block:0 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1280px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:14px}
+.logo{font-family:var(--font-display);font-size:26px;font-weight:700;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo svg{width:38px;height:38px}
+.cta-unused{display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:999px}
+.cta-unused button{border:0;background:none;padding:7px 16px;border-radius:999px;font-weight:700;color:var(--muted)}
+.cta-unused button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0003}
+.cta{display:flex;align-items:center;justify-content:center;gap:20px;width:100%;margin:0 0 16px;padding:16px 24px;border:0;border-radius:24px;background:linear-gradient(100deg,#d81b78,#f0532f);color:#fff;font-family:var(--font-display);font-size:clamp(26px,4.5vw,40px);font-weight:700;box-shadow:0 6px 0 #7d0f45;transition:transform .12s,box-shadow .12s;text-align:left}
+.cta:hover{transform:translateY(-3px);box-shadow:0 9px 0 #7d0f45}
+.cta:active{transform:translateY(4px);box-shadow:0 2px 0 #7d0f45}
+.cta span{display:block;line-height:1.05}.cta small{display:block;font-family:var(--font-body);font-size:clamp(13px,1.6vw,16px);font-weight:500;opacity:.92;margin-top:4px}
+.cta svg{width:clamp(56px,9vw,96px);flex:none;animation:wig 2.4s ease-in-out infinite}.cta svg:last-child{animation-delay:-1.2s;transform:scaleX(-1)}
+@keyframes wig{0%,100%{rotate:-6deg}50%{rotate:6deg}}
+@media(max-width:560px){.cta svg:last-child{display:none}}
+@media(prefers-reduced-motion:reduce){.cta svg{animation:none}}
+.user{display:flex;align-items:center;gap:10px}
+.user .who{font-weight:700;line-height:1.1}.user small{color:var(--muted);display:block;font-weight:400}
+.btn{border:2px solid var(--line);background:var(--panel);padding:7px 14px;border-radius:12px;font-weight:700}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.mock-note{background:var(--chip);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--muted);margin-bottom:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.tankbox{border-radius:20px;overflow:hidden;border:4px solid var(--ink);position:relative;background:#0b4f7a}
+.tankbox svg.tank{display:block;width:100%;height:auto}
+.hud{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.stat{font-weight:700}.stat span{color:var(--muted);font-weight:500;margin-right:4px}
+.stat b{font-variant-numeric:tabular-nums}
+.speed{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.queue{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
+#queue{display:flex;gap:10px 12px;flex-wrap:wrap;align-items:center}
+.qitem{display:flex;align-items:center;gap:6px;background:var(--chip);border-radius:12px;padding:3px 10px 3px 4px;font-size:13px;font-weight:700}
+.qitem svg{width:34px;height:26px}
+.qitem.mine{box-shadow:0 0 0 2px var(--accent)}
+.qitem.rand{opacity:.7;border:1px dashed var(--muted);background:none}
+.log{margin:12px 0 0;padding:0;list-style:none;font-size:13px;color:var(--muted);display:grid;gap:3px;min-height:5.2em}
+.log li b{color:var(--ink)}
+.tabs2{display:flex;gap:6px;margin:8px 0 10px}
+.tabs2 button{flex:1;border:2px solid var(--line);background:none;border-radius:10px;padding:6px;font-weight:700;color:var(--muted)}
+.tabs2 button[aria-selected=true]{border-color:var(--accent);color:var(--ink);background:var(--chip)}
+.lb{max-height:620px;overflow-y:auto;padding-right:2px!important;list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lb li button{width:100%;display:grid;grid-template-columns:24px 64px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:6px 10px 6px 8px}
+.lb li button:hover{border-color:var(--accent)}
+.lb li button.mine{border-color:var(--accent);background:var(--chip)}
+.you{background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:0 7px;font-size:11px;font-weight:700;vertical-align:middle}
+.lb .gap{text-align:center;color:var(--muted);line-height:1}
+.rank{font-family:var(--font-display);font-size:20px;color:var(--muted)}
+.lb li:nth-child(1) .rank{color:#e0a100}
+.lb .thumb{width:64px;height:46px;background:#0b4f7a;border-radius:8px}
+.lb .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .by{display:flex;gap:5px;align-items:center;font-size:12.5px;color:var(--muted)}
+.lb .by svg{width:18px;height:18px;border-radius:50%}
+.lb .time{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.lb .time small{display:block;font-weight:500;color:var(--muted)}
+.alive{color:var(--good)}
+.dead{color:var(--muted)}
+/* designer */
+.designer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+@media(max-width:860px){.designer{grid-template-columns:minmax(0,1fr)}}
+.preview{background:linear-gradient(#1b8ac0,#0b4f7a);border-radius:16px;padding:10px;border:4px solid var(--ink)}
+.stick{position:sticky;top:8px;z-index:5;background:var(--bg);padding-bottom:8px}
+@media(max-width:860px){.preview svg{max-height:30vh}}
+.preview svg{width:100%;height:auto;display:block}
+.budget{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:10px}
+.bar{flex:1;height:12px;background:var(--chip);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--good);transition:width .2s}
+.bar.over i{background:var(--bad)}
+fieldset{border:1px solid var(--line);border-radius:14px;margin:0 0 12px;padding:10px 14px 12px}
+legend{font-family:var(--font-display);font-size:18px;padding:0 6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)}
+.row:first-of-type{border-top:0}
+.row label{font-weight:700}.row small{grid-column:1;color:var(--muted);font-size:12.5px;margin-top:-2px}
+.step{display:flex;align-items:center;gap:2px}
+.step button{width:30px;height:30px;border-radius:8px;border:2px solid var(--line);background:var(--panel);font-weight:700}
+.step output{width:70px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.pips{display:inline-flex;gap:3px;vertical-align:middle}
+.pips i{width:9px;height:9px;border-radius:50%;background:var(--line)}.pips i.on{background:var(--accent)}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:var(--panel);border-radius:10px;padding:4px 12px;font-weight:700}
+.seg button[aria-pressed=true]{border-color:var(--accent);background:var(--chip)}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatches button{width:30px;height:30px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 2px var(--line)}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+input[type=text],input[type=email],input[type=password]{font:inherit;width:100%;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+/* modal */
+.scrim{position:fixed;inset:0;background:#050b14b8;display:grid;place-items:center;padding:16px;z-index:50;overflow:auto}
+.modal{background:var(--panel);border-radius:20px;max-width:780px;width:100%;padding:18px;position:relative;border:1px solid var(--line)}
+.modal .x{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--panel);font-weight:700}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;margin-top:10px}
+@media(max-width:700px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+.dpic{background:linear-gradient(#1b8ac0,#0b4f7a);border-radius:14px;padding:8px}
+.dpic svg{width:100%;display:block}
+.owner{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700}
+.owner svg{width:30px;height:30px;border-radius:50%}
+.sect{margin-bottom:12px}
+.sect h3{font-size:16px;margin-bottom:4px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.trait{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0}
+.trait svg{width:22px;height:22px}
+.trait small{color:var(--muted);display:block;line-height:1.2}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:var(--chip);border-radius:99px;padding:2px 4px 2px 3px;font-size:13px;font-weight:700;display:flex;gap:4px;align-items:center}
+.chip svg{width:30px;height:22px;background:#0b4f7a;border-radius:99px}
+.chip span{padding-right:6px}
+.lifelog{font-size:13px;color:var(--muted);margin:0;padding-left:18px}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="logo"><svg viewBox="-40 -30 80 60" aria-hidden="true" id="logoFish"></svg>Aquarium Arena</div>
+  <div class="user" id="userbox"></div>
+</header>
+
+<div class="mock-note">Mockup. Everything here is simulated in the browser: creatures, queue, scores and sign-in. You start signed out, as an anonymous viewer would. Click any creature in the tank or on a leaderboard for its full breakdown. “Demo speed” makes the drop timer (60s minus 5s per empty slot) and the fighting faster so you can see a full cycle.</div>
+
+<main id="view-tank">
+  <button class="cta" id="goDesign"><svg viewBox="-62 -40 124 80" aria-hidden="true" id="ctaFish"></svg><span id="ctaLabel"></span><svg viewBox="-62 -40 124 80" aria-hidden="true" id="ctaFish2"></svg></button>
+  <div class="grid">
+    <section>
+      <div class="tankbox"><svg class="tank" id="tank" viewBox="0 0 1000 560" role="img" aria-label="Aquarium with swimming creatures"></svg></div>
+      <div class="hud">
+        <div class="stat"><span>In tank</span><b id="pop">0</b> / <b id="cap">12</b></div>
+        <div class="stat"><span>Next drop in</span><b id="countdown">30</b>s</div>
+        <label class="speed">Demo speed
+          <span class="seg" id="speedSeg"><button aria-pressed="true" data-s="1">×1</button><button aria-pressed="false" data-s="4">×4</button><button aria-pressed="false" data-s="10">×10</button></span></label>
+      </div>
+      <div class="panel">
+        <div class="queue"><b>Queue</b><span id="queue"></span></div>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </div>
+    </section>
+    <aside class="panel">
+      <h2>Longest survivors</h2>
+      <div class="tabs2" role="tablist">
+        <button role="tab" id="lbt-user" aria-selected="true">User-designed</button>
+        <button role="tab" id="lbt-random" aria-selected="false">Randomly generated</button>
+      </div>
+      <ol class="lb" id="lb"></ol>
+    </aside>
+  </div>
+</main>
+
+<main id="view-design" hidden>
+  <button class="btn" id="backTank" style="margin-bottom:12px">← Back to the aquarium</button>
+  <div class="designer">
+    <div class="stick">
+      <div class="preview"><svg id="prevSvg" viewBox="-70 -50 140 100"></svg></div>
+      <div class="budget"><span id="budTxt"></span><div class="bar" id="budBar"><i></i></div></div>
+      <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Every trait costs points. Big, fast, well-sensed and well-armed all cost more than you can afford, so each design is a trade-off.</p>
+    </div>
+    <div id="designForm"></div>
+  </div>
+</main>
+<footer>Avatars are drawn locally for the mockup; the real build would fetch DiceBear “shapes” faces seeded from the Cognito user id.</footer>
+</div>
+<div id="modalRoot"></div>
+
+<script>
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
+const sv=h=>el('<svg xmlns="http://www.w3.org/2000/svg">'+h+'</svg>').firstChild;
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const fmt=s=>{s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const HUES=[8,28,48,95,160,190,225,270,310,340];
+const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
+
+/* ---------- trait catalogue (drives designer, drawing and breakdown) ---------- */
+const TRAITS={
+  size:{label:'Size',max:5,cost:1,group:'body',help:'Bigger creatures eat smaller ones but cost more energy.'},
+  eyes:{label:'Eyes',max:3,cost:1,group:'senses',help:'Sees prey and threats in open water. Useless in murk.'},
+  vibration:{label:'Vibration sense',max:3,cost:1,group:'senses',help:'Feels movement through the water, even behind it.'},
+  electro:{label:'Electro-sense',max:3,cost:2,group:'senses',help:'Detects living creatures hiding in sand or camouflaged.'},
+  smell:{label:'Smell',max:3,cost:1,group:'senses',help:'Follows the trail of injured or dead creatures.'},
+  spines:{label:'Spines',max:3,cost:1,group:'defense',help:'Hurts whatever bites it.'},
+  shell:{label:'Shell',max:3,cost:2,group:'defense',help:'Armour plates. Heavy, so it slows movement.'},
+  slime:{label:'Slime',max:3,cost:1,group:'defense',help:'Slippery. Predators sometimes lose their grip.'},
+  camo:{label:'Camouflage',max:3,cost:1,group:'defense',help:'Harder to spot, especially for eyes-only hunters.'},
+  teeth:{label:'Teeth',max:3,cost:1,group:'weapons',help:'Big bite damage at close range.'},
+  claws:{label:'Claws',max:3,cost:1,group:'weapons',help:'Grabs prey so it cannot flee.'},
+  sting:{label:'Stinger',max:3,cost:2,group:'weapons',help:'Venom weakens prey over time.'},
+  shock:{label:'Electric organ',max:3,cost:2,group:'weapons',help:'Stuns everything nearby, friend or foe.'},
+  speed:{label:'Speed',max:5,cost:1,group:'movement',help:'Faster chase and escape, more energy burned.'}
+};
+const BUDGET=18, STYLES=['swim','float','crawl'], SHAPES=['round','long','flat'];
+const STYLE_HELP={swim:'Tail fin. Best in open water.',float:'Gas bladder and frills. Drifts, slow but cheap.',crawl:'Legs. Walks along the sand, can hide in plants.'};
+const ICON={eyes:'👁',vibration:'〰',electro:'⚡',smell:'~',spines:'▲',shell:'⬢',slime:'●',camo:'◐',teeth:'◣',claws:'✂',sting:'➶',shock:'⚡',speed:'»',size:'⬤'};
+const cost=c=>Object.keys(TRAITS).reduce((a,k)=>a+(c[k]||0)*TRAITS[k].cost,0)+(c.style==='swim'?0:0);
+
+/* ---------- creature drawing (SVG, facing right, local coords ~ -70..70 x -50..50) ---------- */
+function creatureSVG(c,{id='g'+Math.random().toString(36).slice(2,7),bare=false}={}){
+  const [rx,ry]={round:[30,26],long:[42,17],flat:[38,12]}[c.shape];
+  const b1=hsl(c.hue,75,58), b2=hsl(c.hue,80,72), dk=hsl(c.hue,60,30), acc=hsl((c.hue+150)%360,80,58);
+  let s='';
+  // back layer: tail / bladder / legs
+  if(c.style==='swim') s+=`<path d="M${-rx+4} 0 L${-rx-20} ${-14-ry*.3} Q${-rx-10} 0 ${-rx-20} ${14+ry*.3}Z" fill="${acc}" stroke="${dk}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  if(c.style==='float'){
+    s+=`<ellipse cx="0" cy="${-ry-4}" rx="${rx*.5}" ry="8" fill="${b2}" stroke="${dk}" stroke-width="2.5"/>`;
+    for(let i=0;i<5;i++){const x=-rx*.6+i*rx*.3;s+=`<path d="M${x} ${ry-4} q-6 10 0 18 t0 14" fill="none" stroke="${acc}" stroke-width="3.5" stroke-linecap="round"/>`}
+  }
+  if(c.style==='crawl') for(let i=0;i<3;i++){const x=-rx*.5+i*rx*.5;s+=`<path d="M${x} ${ry-4} l-5 ${12} M${x} ${ry-4} l6 12" stroke="${dk}" stroke-width="4" stroke-linecap="round" fill="none"/>`}
+  // spines
+  if(c.spines){const n=2+c.spines*2,l=5+c.spines*4;for(let i=0;i<n;i++){const t=(i+.5)/n,x=-rx*.8+t*rx*1.5,y=-ry*Math.sqrt(1-((x/rx)**2));s+=`<path d="M${x-4} ${y+2} L${x} ${y-l} L${x+4} ${y+2}Z" fill="${acc}" stroke="${dk}" stroke-width="2" stroke-linejoin="round"/>`}}
+  // claws behind body edge (front, lower)
+  if(c.claws){const k=c.claws;for(let i=0;i<Math.min(2,k);i++){const y=ry*.3+i*9;s+=`<path d="M${rx-6} ${y} l16 ${-4} l-3 5 l6 3 l-10 2z" fill="${hsl(c.hue,60,45)}" stroke="${dk}" stroke-width="2" stroke-linejoin="round"/>`}}
+  // body
+  s+=`<defs><radialGradient id="${id}b" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="${b2}"/><stop offset="1" stop-color="${b1}"/></radialGradient></defs>`;
+  s+=`<ellipse rx="${rx}" ry="${ry}" fill="url(#${id}b)" stroke="${dk}" stroke-width="3"/>`;
+  s+=`<ellipse cx="2" cy="${ry*.35}" rx="${rx*.7}" ry="${ry*.45}" fill="#fff" opacity=".28"/>`;
+  // camo pattern
+  if(c.camo){const r=rng(c.seed||7);for(let i=0;i<c.camo*3;i++){const a=r()*6.28,d=r()*.6;s+=`<circle cx="${Math.cos(a)*rx*d}" cy="${Math.sin(a)*ry*d}" r="${3+r()*4}" fill="${hsl((c.hue+40)%360,60,38)}" opacity=".55"/>`}}
+  // shell plates
+  if(c.shell){const n=1+c.shell;for(let i=0;i<n;i++){const x=-rx*.75+i*(rx*1.1/n);s+=`<path d="M${x} ${-ry*.9} Q${x+rx*.5/n*2} 0 ${x} ${ry*.9}" fill="none" stroke="${dk}" stroke-width="${2+c.shell}" opacity=".75" stroke-linecap="round"/>`}
+    s+=`<path d="M${-rx*.8} ${-ry*.6} Q0 ${-ry*1.15} ${rx*.7} ${-ry*.6}" fill="none" stroke="${dk}" stroke-width="${3+c.shell*1.5}" stroke-linecap="round" opacity=".5"/>`}
+  // slime
+  if(c.slime){s+=`<ellipse cx="${-rx*.25}" cy="${-ry*.45}" rx="${rx*.35}" ry="${ry*.18}" fill="#fff" opacity=".6" transform="rotate(-15)"/>`;
+    for(let i=0;i<c.slime;i++)s+=`<path d="M${-rx*.4+i*rx*.4} ${ry-1} q-3 8 0 10 q3 -2 0 -10" fill="#9ff3ea" stroke="#37b8ae" stroke-width="1.5"/>`}
+  // vibration: lateral line + antennae
+  if(c.vibration){s+=`<path d="M${-rx*.7} ${ry*.05} Q0 ${ry*.2} ${rx*.4} ${ry*.05}" stroke="${dk}" stroke-width="2.5" stroke-dasharray="4 4" fill="none" stroke-linecap="round"/>`;
+    for(let i=0;i<c.vibration;i++)s+=`<path d="M${rx*.3-i*5} ${-ry*.8} q${8+i*3} ${-14-i*3} ${16+i*4} ${-16-i*3}" stroke="${dk}" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="${rx*.3-i*5+16+i*4}" cy="${-ry*.8-16-i*3}" r="2.5" fill="${acc}" stroke="${dk}" stroke-width="1.5"/>`}
+  // electro-sense: pits + ripples at snout
+  if(c.electro){for(let i=0;i<c.electro+1;i++)s+=`<circle cx="${rx*.7+i*-4}" cy="${ry*.3+ (i%2)*6-3}" r="2.2" fill="#ff4fd8" stroke="${dk}" stroke-width="1"/>`;
+    for(let i=1;i<=c.electro;i++)s+=`<path d="M${rx+4+i*5} ${-6-i*3} q${5} ${6+i*3} 0 ${12+i*6}" stroke="#ff4fd8" stroke-width="2" fill="none" opacity="${1-i*.22}" stroke-linecap="round"/>`}
+  // smell: nostril + curls
+  if(c.smell){s+=`<ellipse cx="${rx*.82}" cy="${-ry*.15}" rx="3" ry="2" fill="${dk}"/>`;
+    for(let i=0;i<c.smell;i++)s+=`<path d="M${rx*.82+4} ${-ry*.15-4-i*5} c6 -4 -2 -8 5 -12" stroke="#6bd48a" stroke-width="2.5" fill="none" stroke-linecap="round"/>`}
+  // eyes
+  const er=c.eyes?4+c.eyes*1.6:0;
+  if(c.eyes) for(let i=0;i<c.eyes;i++){const ex=rx*.55-i*er*1.3,ey=-ry*.35-(i%2)*3;s+=`<circle cx="${ex}" cy="${ey}" r="${er}" fill="#fff" stroke="${dk}" stroke-width="2"/><circle cx="${ex+1.5}" cy="${ey}" r="${er*.5}" fill="#111"/>`}
+  else s+=`<path d="M${rx*.45} ${-ry*.4} l8 3 M${rx*.45} ${-ry*.2} l8 -3" stroke="${dk}" stroke-width="2.5" stroke-linecap="round"/>`; // blind
+  // mouth + teeth
+  s+=`<path d="M${rx-10} ${ry*.35} q6 5 12 -1" stroke="${dk}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+  if(c.teeth)for(let i=0;i<c.teeth+1;i++)s+=`<path d="M${rx-9+i*4} ${ry*.35+1} l2 ${5+c.teeth} l2 -${4+c.teeth}z" fill="#fff" stroke="${dk}" stroke-width="1.2" stroke-linejoin="round"/>`;
+  // stinger
+  if(c.sting){s+=`<path d="M${-rx+2} ${-ry*.2} q-18 -8 -${14+c.sting*4} -${18+c.sting*4}" stroke="${dk}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    const ex=-rx+2-(14+c.sting*4),ey=-ry*.2-(18+c.sting*4);s+=`<path d="M${ex-3} ${ey+2} L${ex} ${ey-9} L${ex+4} ${ey+3}Z" fill="#c8f55a" stroke="${dk}" stroke-width="1.8" stroke-linejoin="round"/>`}
+  // shock arcs
+  if(c.shock)for(let i=0;i<c.shock;i++){const a=i*40-30,r=ry+14+i*6;s+=`<path d="M${-14+i*10} ${-r} l5 7 l-6 2 l6 8" stroke="#ffe24a" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`}
+  return s;
+}
+function creatureIcon(c,vb='-72 -52 144 104'){return `<svg viewBox="${vb}" aria-hidden="true">${creatureSVG(c)}</svg>`}
+
+/* ---------- avatars: simple shape-face (stand-in for DiceBear) ---------- */
+function avatar(seed){
+  const r=rng(hashS(seed)),h=Math.floor(r()*360),sh=Math.floor(r()*3),eye=Math.floor(r()*3),mouth=Math.floor(r()*3);
+  const shape=sh===0?`<circle cx="50" cy="52" r="32"/>`:sh===1?`<rect x="20" y="22" width="60" height="60" rx="12"/>`:`<path d="M50 18 L84 80 L16 80Z" stroke-linejoin="round" stroke="${hsl(h+40,80,66)}" stroke-width="10"/>`;
+  const ey=sh===2?60:46;
+  const eyes=eye===0?`<circle cx="38" cy="${ey}" r="4.5"/><circle cx="62" cy="${ey}" r="4.5"/>`:eye===1?`<rect x="33" y="${ey-2}" width="10" height="4" rx="2"/><rect x="57" y="${ey-2}" width="10" height="4" rx="2"/>`:`<circle cx="38" cy="${ey}" r="6" fill="#fff"/><circle cx="62" cy="${ey}" r="6" fill="#fff"/><circle cx="39" cy="${ey}" r="3"/><circle cx="63" cy="${ey}" r="3"/>`;
+  const my=sh===2?72:64;
+  const mo=mouth===0?`<path d="M40 ${my} q10 9 20 0" fill="none"/>`:mouth===1?`<ellipse cx="50" cy="${my+3}" rx="6" ry="4"/>`:`<path d="M42 ${my+3} h16" fill="none"/>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${hsl(h+180,70,85)}"/><g fill="${hsl(h+40,80,66)}">${shape}</g><g fill="#1b2a41" stroke="#1b2a41" stroke-width="3.5" stroke-linecap="round">${eyes}${mo}</g></svg>`;
+}
+function hashS(s){let h=2166136261;for(const ch of String(s)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+
+/* ---------- data ---------- */
+/* users are keyed by Cognito sub (the 'sid'); the avatar seed is always the sub, never the username */
+const USERS={'sub-jo-7c1e':{name:'Jo'},'sub-mina-41d9':{name:'Mina K.'},'sub-dev-92b0':{name:'devraj'},'sub-pat-0ae5':{name:'Pat & Sons'}};
+const ACCOUNTS={'jo@example.org':'sub-jo-7c1e'}; // email -> sub; a sub with no USERS entry has no username yet
+const newSub=()=>'sub-'+Math.random().toString(16).slice(2,10);
+const SYL=['Blu','Gri','Pom','Wob','Zin','Flo','Snor','Quib','Mer','Dax','Nib','Lum','Tor','Bap','Skiv'],END=['bo','pus','ling','fin','kle','mop','ax','ette','zle','nub'];
+const rname=r=>SYL[Math.floor(r()*SYL.length)]+END[Math.floor(r()*END.length)];
+const BASE={size:2,eyes:0,vibration:0,electro:0,smell:0,spines:0,shell:0,slime:0,camo:0,teeth:0,claws:0,sting:0,shock:0,speed:2,style:'swim',shape:'round',hue:190};
+let nextId=1;
+function mk(p){return Object.assign({},BASE,p,{id:nextId++,seed:p.seed||nextId*97})}
+function randomCreature(){
+  const seed=Math.floor(Math.random()*1e6),r=rng(seed);let c=mk({seed,kind:'random',owner:'seed #'+seed,name:rname(r),hue:HUES[Math.floor(r()*HUES.length)],shape:SHAPES[Math.floor(r()*3)],style:STYLES[Math.floor(r()*3)],size:1+Math.floor(r()*4),speed:1+Math.floor(r()*4)});
+  let pts=cost(c);const keys=Object.keys(TRAITS).filter(k=>!['size','speed'].includes(k));
+  for(let i=0;i<30&&pts<BUDGET-1;i++){const k=keys[Math.floor(r()*keys.length)];if(c[k]<TRAITS[k].max&&pts+TRAITS[k].cost<=BUDGET){c[k]++;pts+=TRAITS[k].cost}}
+  return c;
+}
+const U=(owner,name,p)=>mk(Object.assign({kind:'user',owner,name},p));
+const seedUser=[
+  U('sub-mina-41d9','Crunchy',{hue:28,shape:'round',style:'crawl',size:3,shell:3,claws:2,smell:1,speed:1}),
+  U('sub-jo-7c1e','Zapper',{hue:48,shape:'long',style:'swim',size:2,shock:2,electro:2,eyes:1,speed:4}),
+  U('sub-dev-92b0','Puffball',{hue:310,shape:'round',style:'float',size:2,spines:3,slime:1,vibration:1,speed:1}),
+  U('sub-pat-0ae5','Snapjaw',{hue:8,shape:'long',style:'swim',size:4,teeth:3,eyes:2,smell:1,speed:3}),
+  U('sub-mina-41d9','Mossy',{hue:95,shape:'flat',style:'crawl',size:1,camo:3,slime:1,vibration:1,speed:1}),
+];
+const seedRand=[randomCreature(),randomCreature(),randomCreature(),randomCreature()];
+const spent=[ // finished lives so the boards are populated on load
+  [seedUser[0],284,3],[seedUser[3],241,7],[seedUser[1],192,2],[seedUser[2],151,0],[seedUser[4],118,0],
+  [seedRand[0],226,4],[seedRand[1],167,1],[seedRand[2],96,0],[seedRand[3],58,2]
+];
+let qseq=0;
+const CAP=12, MAXAGE=540, STARVE=180; // fullness runs 100% -> 0% in 180s for every creature
+const dropEvery=live=>Math.max(5,60-5*(CAP-live)); // 60s minus 5s per empty slot, fixed when the previous drop fires; floor 5s // nobody lives past 9 min; 3-5 min is top tier
+let state={speed:1,t:0,drop:0,live:[],dead:[],queue:[],log:[],user:null,selId:null};
+spent.forEach(([c,secs,kills])=>{const k=Object.assign({},c,{id:nextId++,life:secs,kills,alive:false,cause:'starved'});state.dead.push(k)});
+state.queue=[U('sub-mina-41d9','Glimmer',{hue:225,shape:'long',style:'swim',size:2,eyes:3,electro:1,speed:3}),U('sub-dev-92b0','Tank',{hue:160,shape:'round',style:'crawl',size:4,shell:2,teeth:1,speed:1})];
+sortQueue();
+function spawn(c){
+  Object.assign(c,{x:80+Math.random()*840,y:c.style==='crawl'?500:120+Math.random()*320,vx:(Math.random()<.5?-1:1),vy:0,life:0,kills:0,energy:100,alive:true,tx:null,ty:null,cool:0,think:Math.random()*2,mode:'rest',target:null,ux:0,uy:0,face:1,born:state.t});
+  state.live.push(c);addLog(`<b>${c.name}</b> dropped in${c.kind==='random'?' (random)':' by '+USERS[c.owner]?.name}.`)
+}
+for(let i=0;i<5;i++){const c=i<3?Object.assign({},seedUser[i],{name:seedUser[i].name+' Jr.'}):Object.assign({},seedRand[i-3]);c.id=nextId++;spawn(c)}
+for(let i=0;i<3;i++)spawn(randomCreature());
+
+/* ---------- derived mechanics (shown in breakdown, drive sim) ---------- */
+const power=c=>c.size*1.2+c.teeth*1.5+c.claws*1+c.sting*1.2+c.shock*1;
+const armour=c=>c.size*.8+c.shell*1.6+c.spines*1.1+c.slime*.8+c.camo*.4;
+const range=c=>60+c.eyes*45+c.vibration*35+c.electro*30+c.smell*25;
+const carni=c=>c.teeth+c.claws+c.sting+c.shock>0;
+const canEat=(a,b)=>carni(a)&&a.size>=b.size-2&&power(a)>armour(b)*.8;
+const winP=(a,b)=>Math.min(.95,Math.max(.05,power(a)/(power(a)+armour(b)+1)+(a.size-b.size)*.07-b.slime*.12+.1)); // chance a attack on b succeeds; bigger usually wins, not always
+const topSpeed=c=>Math.max(10,(14+c.speed*13)*(c.style==='float'?.55:1)*(1-c.shell*.06));
+
+/* ---------- tank rendering ---------- */
+const tank=$('#tank');
+tank.innerHTML=`<defs><linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2aa6d6"/><stop offset=".6" stop-color="#0f6a9a"/><stop offset="1" stop-color="#0a4268"/></linearGradient>
+<linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<rect width="1000" height="560" fill="url(#water)"/>
+<g fill="url(#ray)"><path d="M120 0 h60 l-90 560 h-60z"/><path d="M420 0 h90 l-130 560 h-80z"/><path d="M780 0 h50 l-70 560 h-60z"/></g>
+<g id="bubbles"></g>
+<path d="M0 520 Q150 500 300 520 T600 515 T1000 520 V560 H0Z" fill="#e8cf8f"/><path d="M0 538 Q250 522 500 538 T1000 534 V560 H0Z" fill="#d4b774"/>
+<g stroke="#2ea36a" stroke-width="8" stroke-linecap="round" fill="none"><path d="M60 530 q-18 -50 0 -90 q14 -30 -4 -60"/><path d="M90 532 q16 -40 2 -80"/><path d="M880 530 q18 -50 0 -100 q-12 -30 6 -60"/><path d="M915 532 q-14 -36 -2 -70"/></g>
+<g fill="#7a5a7d"><circle cx="520" cy="528" r="14"/><circle cx="545" cy="534" r="10"/></g>
+<g id="critters"></g><g id="fx"></g>`;
+const bub=$('#bubbles');for(let i=0;i<14;i++){bub.append(sv(`<circle cx="${Math.random()*1000}" cy="${Math.random()*500}" r="${2+Math.random()*4}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.5"><animate attributeName="cy" from="540" to="-10" dur="${6+Math.random()*8}s" begin="-${Math.random()*10}s" repeatCount="indefinite"/></circle>`))}
+function scaleOf(c){return .42+c.size*.15}
+function addNode(c){
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',`${c.name}, open breakdown`);g.style.cursor='pointer';
+  g.innerHTML=`<g class="flip">${creatureSVG(c)}</g><text y="${-(26*scaleOf(c)+38)}" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="15" font-weight="600" fill="#fff" stroke="#05263d" stroke-width="3" paint-order="stroke">${c.name}</text>`;
+  g.onclick=()=>openModal(c.id);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openModal(c.id)}};
+  $('#critters').append(g);c.node=g;
+}
+state.live.forEach(addNode);
+
+/* ---------- simulation ---------- */
+function addLog(h){state.log.unshift(h);state.log.length=Math.min(state.log.length,5);$('#log').innerHTML=state.log.map(x=>`<li>${x}</li>`).join('')}
+function die(c,cause,by){
+  c.alive=false;c.cause=cause;c.node.remove();state.live=state.live.filter(x=>x!==c);
+  const rec=Object.assign({},c);delete rec.node;state.dead.push(rec);
+  const fx=sv(`<g transform="translate(${c.x} ${c.y})"><circle r="8" fill="none" stroke="#fff" stroke-width="3"><animate attributeName="r" from="8" to="${28+c.size*8}" dur=".6s" fill="freeze"/><animate attributeName="opacity" from="1" to="0" dur=".6s" fill="freeze"/></circle></g>`); 
+  $('#fx').append(fx);setTimeout(()=>fx.remove(),700);
+}
+function scan(c){
+  let prey=null,threat=null,bp=1e9,bt=1e9;
+  for(const o of state.live){if(o===c)continue;const d=Math.hypot(o.x-c.x,o.y-c.y);
+    const vis=range(c)*(1-o.camo*.15*(c.electro?.3:1));
+    if(d<vis){if(carni(c)&&canEat(c,o)&&d<bp){prey=o;bp=d}
+              if(carni(o)&&canEat(o,c)&&d<bt&&d<range(c)*.9){threat=o;bt=d}}}
+  return {prey,threat};
+}
+/* creatures commit to a decision for a while (think timer) instead of re-deciding every frame */
+function decide(c,prey,threat){
+  const slow=c.style!=='swim',R=Math.random;
+  c.target=null;
+  if(threat&&R()<.85){c.mode='flee';c.tx=c.x-(threat.x-c.x);c.ty=c.y-(threat.y-c.y);c.think=1.2+R()*1.2}
+  else if(prey&&c.energy<85){c.mode='hunt';c.target=prey;c.think=1.5+R()*1.5}
+  else if(R()<.4){c.mode='rest';c.think=(slow?2.5:1.2)+R()*3}
+  else{c.mode='wander';c.tx=60+R()*880;c.ty=c.style==='crawl'?500:90+R()*380;c.think=3+R()*4}
+  if(c.style==='crawl')c.ty=500;
+}
+function step(dt){
+  state.t+=dt;state.drop-=dt;
+  if(state.drop<=0){state.drop=dropEvery(state.live.length+(state.live.length<CAP?1:0));
+    if(state.live.length<CAP){const c=state.queue.shift()||randomCreature();sortQueue();if(c.kind==='random')c.owner='seed #'+c.seed;spawn(c);addNode(c)}
+    else addLog('Tank full. The next creature waits for a free spot.')}
+  for(const c of [...state.live]){
+    if(!c.alive)continue;
+    c.life+=dt;c.cool-=dt;c.think-=dt;
+    const drain=100/STARVE;
+    c.energy-=dt*drain;
+    if(!carni(c))c.energy+=dt*drain*(.55-c.size*.07);  // grazers: plankton covers about half; small ones do better
+    if(c.life>MAXAGE){addLog(`<b>${c.name}</b> died of old age.`);die(c,'old age');continue}
+    const {prey,threat}=scan(c);
+    if(c.mode!=='flee'&&threat&&c.think>.5&&Math.hypot(threat.x-c.x,threat.y-c.y)<130)c.think=.5; // notices danger after a beat
+    if(c.think<=0||(c.mode==='hunt'&&(!c.target||!c.target.alive)))decide(c,prey,threat);
+    // desired velocity, smoothed so turns are gradual
+    let dx=0,dy=0,sp=0;
+    if(c.mode==='hunt'&&c.target){dx=c.target.x-c.x;dy=c.target.y-c.y;sp=topSpeed(c)*1.25}
+    else if(c.mode==='flee'){dx=c.tx-c.x;dy=c.ty-c.y;sp=topSpeed(c)*1.3}
+    else if(c.mode==='wander'){dx=c.tx-c.x;dy=c.ty-c.y;sp=topSpeed(c)*.55;if(Math.hypot(dx,dy)<25){c.mode='rest';c.think=1+Math.random()*2}}
+    if(c.style==='crawl')dy=500-c.y;
+    const d=Math.hypot(dx,dy)||1,k=Math.min(1,dt*1.6);
+    c.ux+=(dx/d*sp-c.ux)*k;c.uy+=(dy/d*sp-c.uy)*k;
+    c.x=Math.min(960,Math.max(40,c.x+c.ux*dt));c.y=Math.min(510,Math.max(60,c.y+c.uy*dt));
+    if(Math.abs(c.ux)>10&&c.think>0)c.vx=Math.sign(c.ux);
+    // fight
+    const t=c.mode==='hunt'?c.target:null;
+    if(t&&t.alive&&c.cool<=0&&Math.hypot(t.x-c.x,t.y-c.y)<24+(c.size+t.size)*7){
+      c.cool=2.5;      if(Math.random()<winP(c,t)){c.kills++;c.energy=Math.min(100,c.energy+100*Math.min(1,t.size/c.size)); // prey your size or bigger fills you completely;
+        addLog(`<b>${c.name}</b> ate <b>${t.name}</b>.`);die(t,'eaten by '+c.name);c.think=0;
+        if(t.spines&&Math.random()<.4*t.spines/3){c.energy-=25;addLog(`<b>${c.name}</b> was pricked by ${t.name}'s spines.`)}}
+    }
+    if(c.energy<=0&&c.alive){addLog(`<b>${c.name}</b> starved.`);die(c,'starved')}
+  }
+}
+function paint(){
+  const t=performance.now()/1000;
+  for(const c of state.live){
+    const s=scaleOf(c),bob=c.style==='float'?Math.sin(t*1.6+c.id)*8:Math.sin(t*3+c.id)*(c.style==='crawl'?1.5:3);
+    c.node.setAttribute('transform',`translate(${c.x.toFixed(1)} ${(c.y+bob).toFixed(1)})`);
+    c.node.firstChild.setAttribute('transform',`scale(${(c.face+=(c.vx-c.face)*.12)*s} ${s}) rotate(${Math.sin(t*4+c.id)*2.5})`);
+    c.node.style.opacity=c.energy<20?.55:1;
+  }
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;step(dt*state.speed);paint();hud();requestAnimationFrame(loop)}
+let lbTick=0;
+function hud(){
+  $('#pop').textContent=state.live.length;$('#cap').textContent=CAP;$('#countdown').textContent=Math.ceil(state.drop/Math.max(1,1));
+  if(performance.now()-lbTick>1000){lbTick=performance.now();renderQueue();renderLB()}
+}
+/* the countdown is real-time seconds of tank time; demo speed scales it */
+function renderQueue(){
+  renderCta();
+  const q=state.queue.map(c=>`<span class="qitem${c.owner===state.user?' mine':''}" title="${USERS[c.owner]?.name}'s creature #${c.nth} in their queue">${creatureIcon(c)}${c.name}${c.owner===state.user?' <span class="you">you</span>':''}</span>`);
+  if(!q.length)q.push(`<span class="qitem rand">no user creatures waiting → random creature will drop</span>`);
+  const h=q.join('');if($('#queue').dataset.h!==h){$('#queue').dataset.h=h;$('#queue').innerHTML=h}
+}
+let lbKind='user';
+function renderLB(){
+  const ranked=[...state.dead,...state.live.map(c=>Object.assign(c,{alive:true}))].filter(c=>c.kind===lbKind).sort((a,b)=>b.life-a.life);
+  const mine=c=>state.user&&c.kind==='user'&&c.owner===state.user;
+  const shown=ranked.map((c,i)=>[c,i+1]).filter(([c,n])=>n<=5||c.alive||mine(c));   // top 5, plus everything in the tank, plus yours
+  const row=([c,n])=>`<li><button class="${mine(c)?'mine':''}" data-id="${c.id}" aria-label="${c.name}, rank ${n}, ${fmt(c.life)}"><span class="rank">${n}</span><span class="thumb">${creatureIcon(c)}</span><span><div class="nm">${c.name}${mine(c)?' <span class="you">you</span>':''}</div><div class="by">${c.kind==='user'?avatar(c.owner)+(USERS[c.owner]?.name||c.owner):'🎲 '+c.owner}</div></span><span class="time">${fmt(c.life)}<small class="${c.alive?'alive':'dead'}">${c.alive?'● alive':'† '+(c.cause||'')}</small></span></button></li>`;
+  const h=shown.map((x,i)=>(i&&x[1]>shown[i-1][1]+1?`<li class="gap" aria-hidden="true">⋮</li>`:'')+row(x)).join('');
+  if($('#lb').dataset.h!==h){$('#lb').dataset.h=h;$('#lb').innerHTML=h;$('#lb').querySelectorAll('button').forEach(b=>b.onclick=()=>openModal(+b.dataset.id))}
+}
+
+/* ---------- breakdown modal ---------- */
+function findC(id){return state.live.find(c=>c.id===id)||state.dead.find(c=>c.id===id)}
+function openModal(id){
+  const c=findC(id);if(!c)return;state.selId=id;
+  const sect=(g,t)=>{const ks=Object.keys(TRAITS).filter(k=>TRAITS[k].group===g);return `<div class="sect"><h3>${t}</h3>${ks.map(k=>`<div class="trait"><span style="font-size:15px;text-align:center">${ICON[k]}</span><span><b>${TRAITS[k].label}</b><small>${c[k]?TRAITS[k].help:'None'}</small></span><span class="pips" aria-label="${c[k]} of ${TRAITS[k].max}">${Array.from({length:TRAITS[k].max},(_,i)=>`<i class="${i<c[k]?'on':''}"></i>`).join('')}</span></div>`).join('')}</div>`};
+  const pool=[...state.live,...state.dead.filter(d=>d.kind)];const seen=new Set();
+  const ranked=(pred,prey)=>{const seen=new Set();return pool.filter(o=>o.id!==c.id&&(pred?canEat(c,o):canEat(o,c))&&!seen.has(o.name)&&seen.add(o.name)).map(o=>[o,pred?winP(c,o):winP(o,c)]).filter(x=>x[1]>=.25).sort((x,y)=>y[1]-x[1]).slice(0,6)};
+  const prey=ranked(true),hunters=ranked(false);
+  const chips=a=>a.length?a.map(([o,p])=>`<div class="chip">${creatureIcon(o)}<span>${o.name} · ${Math.round(p*100)}%</span></div>`).join(''):'<small style="color:var(--muted)">Nothing in the tank right now</small>';
+  const full=Math.max(0,Math.round(c.energy));
+  const status=c.alive?`<b class="alive">● alive ${fmt(c.life)}</b> · <span title="Hits 0% = starved">${full}% full</span><div class="bar" style="margin-top:4px"><i style="width:${full}%"></i></div>`:`<b>† ${c.cause||'died'} after ${fmt(c.life)}</b>`;
+  $('#modalRoot').innerHTML=`<div class="scrim" id="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="${c.name} breakdown"><button class="x" aria-label="Close" id="mx">✕</button>
+  <h2>${c.name} <small style="font-weight:500;color:var(--muted);font-size:15px">${c.kind==='random'?'randomly generated':'user-designed'}</small></h2>
+  <div class="dgrid"><div><div class="dpic"><svg viewBox="-72 -52 144 104">${creatureSVG(c)}</svg></div>
+    <div class="owner">${c.kind==='user'?avatar(c.owner)+'<span>'+(USERS[c.owner]?.name||c.owner)+'</span>':'<span>🎲 '+c.owner+'</span>'}</div>
+    <div style="margin-top:8px">${status} · ${c.kills} eaten</div>
+    <div class="sect" style="margin-top:12px"><h3>Body &amp; movement</h3><div class="trait"><span>${ICON.size}</span><span><b>${TRAITS.size.label} ${c.size}</b> · ${c.shape}<small>${TRAITS.size.help}</small></span><span></span></div><div class="trait"><span>${ICON.speed}</span><span><b>${c.style==='swim'?'Swims':c.style==='float'?'Floats':'Crawls'} · speed ${c.speed}</b><small>${STYLE_HELP[c.style]}</small></span><span></span></div></div>
+    <div class="sect"><h3>Design points</h3>${cost(c)} of ${BUDGET} spent</div></div>
+   <div>${sect('senses','Senses')}${sect('defense','Defences')}${sect('weapons','Weapons')}
+    <div class="sect"><h3>Likely prey</h3><div class="chips">${carni(c)?chips(prey):'<small style="color:var(--muted)">Grazer. Lives off plankton.</small>'}</div></div>
+    <div class="sect"><h3>Likely predators</h3><div class="chips">${chips(hunters)}</div><small style="color:var(--muted)">% is the chance an attack succeeds. Size, weapons, armour and slime all count.</small></div>
+    <div class="sect"><h3>Derived</h3><small style="color:var(--muted)">Attack ${power(c).toFixed(1)} · Armour ${armour(c).toFixed(1)} · Perception ${range(c)} · Top speed ${Math.round(topSpeed(c))}</small></div></div></div></div></div>`;
+  const close=()=>{$('#modalRoot').innerHTML='';state.selId=null};
+  $('#mx').onclick=close;$('#scrim').onclick=e=>{if(e.target.id==='scrim')close()};$('#mx').focus();
+  document.onkeydown=e=>{if(e.key==='Escape')close()};
+}
+
+/* ---------- designer ---------- */
+let draft=Object.assign({},BASE,{name:'',hue:190,seed:31,shell:1,teeth:1,eyes:1,size:3});
+function renderDesigner(){
+  const groups=[['body','Body'],['senses','Senses'],['defense','Defences'],['weapons','Weapons'],['movement','Movement']];
+  const pts=cost(draft),full=queuedBy(state.user)>=QMAX;
+  $('#prevSvg').innerHTML=creatureSVG(draft,{id:'pv'});
+  $('#budTxt').textContent=`${pts} / ${BUDGET} points`;$('#budBar').className='bar'+(pts>BUDGET?' over':'');$('#budBar i').style.width=Math.min(100,pts/BUDGET*100)+'%';
+  const row=k=>{const t=TRAITS[k];return `<div class="row"><label for="v_${k}">${t.label} <small style="font-weight:400;color:var(--muted)">(${t.cost} pt each)</small></label><div class="step"><button data-k="${k}" data-d="-1" aria-label="Less ${t.label}">−</button><output id="v_${k}">${draft[k]} / ${t.max}</output><button data-k="${k}" data-d="1" aria-label="More ${t.label}">+</button></div><small>${t.help}</small></div>`};
+  const seg=(k,opts,help)=>`<div class="row"><label>${k==='style'?'Movement style':'Body shape'}</label><div class="seg">${opts.map(o=>`<button data-seg="${k}" data-v="${o}" aria-pressed="${draft[k]===o}">${o}</button>`).join('')}</div><small>${k==='style'?STYLE_HELP[draft.style]:'Long is fast and thin. Flat hugs the sand. Round is sturdy.'}</small></div>`;
+  const body=`<div class="row"><label>Colour</label><div class="swatches">${HUES.map(h=>`<button data-hue="${h}" aria-label="hue ${h}" aria-pressed="${draft.hue===h}" style="background:${hsl(h,75,58)}"></button>`).join('')}</div></div>${seg('shape',SHAPES)}${row('size')}`;
+  const sections={body,senses:['eyes','vibration','electro','smell'].map(row).join(''),defense:['spines','shell','slime','camo'].map(row).join(''),weapons:['teeth','claws','sting','shock'].map(row).join(''),movement:seg('style',STYLES)+row('speed')};
+  const f=$('#designForm');
+  const nameBox=`<fieldset><legend>Name</legend><div style="display:flex;gap:8px;margin:0"><input type="text" id="nm" maxlength="16" value="${draft.name}" placeholder="Leave blank for a random name"><button class="btn" id="rnm" style="white-space:nowrap">🎲 Random name</button></div></fieldset>`;
+  f.innerHTML=groups.map(([g,t])=>`<fieldset><legend>${t}</legend>${sections[g]}</fieldset>`).join('')+nameBox+
+   `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="submitC" ${pts>BUDGET||full?'disabled':''}>Add to queue</button><button class="btn" id="randC">Roll a random one</button><span id="sentMsg" style="color:var(--muted)" aria-live="polite">${full?`You already have ${QMAX} creatures queued. Come back once one drops in.`:pts>BUDGET?'Over budget. Remove a trait.':`You have ${queuedBy(state.user)} of ${QMAX} queued. Queue has ${state.queue.length} waiting. Next drop in ${Math.ceil(state.drop)}s.`}</span></div>`;
+  f.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=draft[k]+ +b.dataset.d;if(v>=(k==='size'||k==='speed'?1:0)&&v<=TRAITS[k].max){draft[k]=v;renderDesigner()}});
+  f.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{draft[b.dataset.seg]=b.dataset.v;renderDesigner()});
+  f.querySelectorAll('[data-hue]').forEach(b=>b.onclick=()=>{draft.hue=+b.dataset.hue;renderDesigner()});
+  $('#nm').oninput=e=>{draft.name=e.target.value};
+  $('#rnm').onclick=()=>{draft.name=rname(Math.random);renderDesigner();$('#rnm').focus()};
+  $('#randC').onclick=()=>{const r=randomCreature();draft=Object.assign({},r,{name:r.name});renderDesigner()};
+  $('#submitC').onclick=()=>{if(!state.user||queuedBy(state.user)>=QMAX)return;const c=Object.assign({},draft,{id:nextId++,kind:'user',owner:state.user,name:draft.name.trim()||rname(Math.random),seed:draft.seed+state.queue.length});state.queue.push(c);sortQueue();const pos=state.queue.indexOf(c)+1;draft.name='';show('tank');renderQueue();renderCta();addLog(`<b>${c.name}</b> is #${pos} in the queue (your ${c.nth}${['st','nd','rd'][c.nth-1]||'th'}). It joins the tank in about ${Math.round(state.drop+(pos-1)*dropEvery(state.live.length))}s.`)};
+}
+
+/* ---------- auth (mock Cognito) & nav ---------- */
+const QMAX=3;
+const queuedBy=u=>state.queue.filter(c=>c.owner===u).length;
+function renderCta(){
+  const q=state.user?queuedBy(state.user):0;
+  $('#ctaLabel').innerHTML=!state.user?'Sign up to design a creature<small>A free account is needed to create. Watching the tank and the leaderboards stays open to everyone.</small>'
+    :q>=QMAX?'Design a creature<small>You have '+QMAX+' of '+QMAX+' creatures queued. You can build another once one drops.</small>'
+    :'Design a creature<small>Build it, queue it, watch it try to survive ('+q+' of '+QMAX+' queued)</small>';
+}
+/* queue order: a user's nth queued creature goes ahead of any other user's creature beyond nth; ties by arrival */
+function sortQueue(){
+  const cnt={};
+  for(const c of state.queue)if(c.qseq==null)c.qseq=++qseq;
+  state.queue.sort((a,b)=>a.qseq-b.qseq);
+  for(const c of state.queue){cnt[c.owner]=(cnt[c.owner]||0)+1;c.nth=cnt[c.owner]}
+  state.queue.sort((a,b)=>a.nth-b.nth||a.qseq-b.qseq);
+}
+function renderUser(){renderCta();
+  $('#userbox').innerHTML=state.user?`<div style="width:40px;height:40px;border-radius:50%;overflow:hidden;border:2px solid var(--line)">${avatar(state.user)}</div><div class="who">${USERS[state.user].name}<small>avatar from your account ID</small></div><button class="btn" id="so">Sign out</button>`:`<button class="btn" id="si">Sign in</button><button class="btn primary" id="su">Create account</button>`;
+  if(state.user)$('#so').onclick=()=>{state.user=null;renderUser()};else{$('#si').onclick=()=>authModal();$('#su').onclick=()=>authModal(true)}
+}
+let afterAuth=null;
+function signedIn(){$('#modalRoot').innerHTML='';renderUser();renderLB();renderQueue();const f=afterAuth;afterAuth=null;if(f)f()}
+function authModal(signup,then){
+  afterAuth=then||null;const sub=newSub();
+  $('#modalRoot').innerHTML=`<div class="scrim" id="scrim"><form class="modal" style="max-width:400px" id="af"><button type="button" class="x" id="mx" aria-label="Close">✕</button><h2>${then?'Create an account to design a creature':signup?'Create your account':'Sign in'}</h2><p style="color:var(--muted);margin:4px 0 12px">Handled by Amazon Cognito. ${signup?'You pick a username next.':'New here? Use Create account.'}</p>
+  <p><label for="em">Email</label><input type="email" id="em" value="${signup?'new.player@example.org':'jo@example.org'}"></p><p><label for="pw">Password</label><input type="password" id="pw" value="hunter2hunter2"></p>
+  <button class="btn primary" style="width:100%">${signup?'Sign up':'Sign in'}</button></form></div>`;
+  const close=()=>{$('#modalRoot').innerHTML=''};$('#mx').onclick=close;
+  $('#af').onsubmit=e=>{e.preventDefault();const em=$('#em').value.trim().toLowerCase();
+    const s=ACCOUNTS[em]||(ACCOUNTS[em]=sub);          // Cognito returns the sub on every login
+    if(USERS[s]){state.user=s;signedIn();return}
+    usernameModal(s)};
+  $('#em').focus();document.onkeydown=e=>{if(e.key==='Escape')close()};
+}
+/* shown after login whenever the account has no username yet; cannot be dismissed */
+function usernameModal(sub){
+  $('#modalRoot').innerHTML=`<div class="scrim"><form class="modal" style="max-width:420px" id="uf"><h2>Choose a username</h2>
+  <p style="color:var(--muted);margin:4px 0 12px">This is shown on the leaderboard next to your creatures.</p>
+  <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div style="width:64px;height:64px;border-radius:50%;overflow:hidden;flex:none;border:2px solid var(--line)">${avatar(sub)}</div><small style="color:var(--muted)">Your avatar comes from your account ID, so it stays the same if you change your username.</small></div>
+  <p><label for="un">Username</label><input type="text" id="un" maxlength="16" autocomplete="off" placeholder="3-16 letters, numbers or _"></p>
+  <p id="uerr" role="alert" style="color:var(--bad);min-height:1.4em;margin:0 0 8px"></p>
+  <button class="btn primary" style="width:100%">Save and continue</button></form></div>`;
+  $('#un').focus();
+  $('#uf').onsubmit=e=>{e.preventDefault();const n=$('#un').value.trim();
+    if(!/^\w{3,16}$/.test(n)){$('#uerr').textContent='Use 3-16 letters, numbers or underscores.';return}
+    if(Object.values(USERS).some(u=>u.name.toLowerCase()===n.toLowerCase())){$('#uerr').textContent='That username is taken. Try another.';return}
+    USERS[sub]={name:n};state.user=sub;signedIn()};
+}
+function show(v){$('#view-tank').hidden=v!=='tank';$('#view-design').hidden=v!=='design';scrollTo(0,0);if(v==='design')renderDesigner()}
+$('#goDesign').onclick=()=>state.user?show('design'):authModal(true,()=>show('design'));$('#backTank').onclick=()=>show('tank');
+$('#lbt-user').onclick=()=>{lbKind='user';$('#lbt-user').setAttribute('aria-selected',true);$('#lbt-random').setAttribute('aria-selected',false);$('#lb').dataset.h='';renderLB()};
+$('#lbt-random').onclick=()=>{lbKind='random';$('#lbt-random').setAttribute('aria-selected',true);$('#lbt-user').setAttribute('aria-selected',false);$('#lb').dataset.h='';renderLB()};
+document.querySelectorAll('#speedSeg button').forEach(b=>b.onclick=()=>{state.speed=+b.dataset.s;document.querySelectorAll('#speedSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#logoFish').innerHTML=creatureSVG(Object.assign({},BASE,{hue:330,eyes:1,teeth:1,size:2,seed:3}),{id:'lg'});
+$('#ctaFish').innerHTML=creatureSVG(Object.assign({},BASE,{hue:48,eyes:2,teeth:2,spines:2,size:2,seed:5}),{id:'c1'});$('#ctaFish2').innerHTML=creatureSVG(Object.assign({},BASE,{hue:190,eyes:1,shock:2,style:'float',shape:'round',size:2,seed:9}),{id:'c2'});
+$('#logoFish').setAttribute('viewBox','-62 -40 124 80');
+renderUser();renderQueue();renderLB();
+state.drop=dropEvery(state.live.length);addLog('Welcome to the tank. Drop timer is running.');
+requestAnimationFrame(loop);
+</script>
