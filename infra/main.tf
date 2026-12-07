@@ -311,7 +311,7 @@ resource "aws_iam_role" "deploy" {
 # Only what shipping app code needs: no infra permissions
 data "aws_iam_policy_document" "deploy" {
   statement {
-    actions   = ["lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:GetFunction"]
+    actions   = ["lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:GetFunction", "lambda:GetFunctionConfiguration"]
     resources = [aws_lambda_function.api.arn]
   }
   statement {
