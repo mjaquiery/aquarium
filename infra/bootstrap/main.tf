@@ -23,7 +23,6 @@ data "aws_caller_identity" "me" {}
 resource "aws_s3_bucket" "state" {
   bucket = "aquarium-tfstate-${data.aws_caller_identity.me.account_id}"
 
-  lifecycle { prevent_destroy = true }
 }
 
 resource "aws_s3_bucket_versioning" "state" {
