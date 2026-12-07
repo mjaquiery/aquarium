@@ -1,0 +1,10 @@
+{
+  "name": "aquarium",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=20"},
+  "scripts": {
+    "dev": "node server/index.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
